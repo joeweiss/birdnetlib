@@ -529,3 +529,22 @@ def test_quick():
     assert (
         len(large_recording.detections) == 99
     )  # This is the result from Recording() and command line.
+
+
+def test_silent_chunk_before_more_audio(tmp_path):
+    import wave
+
+    sr = 8000
+    samples = np.zeros(3 * sr, dtype="<i2")
+    samples[0] = samples[2 * sr] = 16384
+    path = tmp_path / "silent_chunk.wav"
+    with wave.open(str(path), "wb") as audio:
+        audio.setparams((1, 2, sr, 0, "NONE", "not compressed"))
+        audio.writeframes(samples.tobytes())
+
+    segments = list(
+        read_audio_segments(str(path), chunk_duration=1, segment_duration=1, sr=sr)
+    )
+    assert [s["start_sec"] for s in segments] == [0, 1, 2]
+    assert not segments[1]["segment"].any()
+    assert segments[2]["segment"][0] == 0.5

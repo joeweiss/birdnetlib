@@ -43,8 +43,8 @@ def read_audio_segments(
             # Specifically to catch "ValueError: Input signal length=0 is too small to resample"
             break
 
-        # Check if the chunk is empty, indicating the end of the file
-        if not audio_chunk.any():
+        # A silent chunk still contains samples. Only an empty read marks EOF.
+        if len(audio_chunk) == 0:
             break
 
         for start_idx in range(0, len(audio_chunk), segment_samples):
