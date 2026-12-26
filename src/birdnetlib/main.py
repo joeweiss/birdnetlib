@@ -35,6 +35,7 @@ class RecordingBase:
         self.analyzer = analyzer
         self.detections_dict = {}  # Old format
         self.detection_list = []
+        self._species_list = []
         self.analyzed = False
         self.embeddings_extracted = False
         self.embeddings_list = []
@@ -71,7 +72,12 @@ class RecordingBase:
 
         # Read and analyze.
         self.read_audio_data()
+        self._analyze_recording()
+
+    def _analyze_recording(self):
         self.analyzer.analyze_recording(self)
+        # Detections can be read after the analyzer is reused for another site.
+        self._species_list = self.analyzer.custom_species_list
         self.analyzed = True
 
     def extract_embeddings(self):
@@ -98,7 +104,7 @@ class RecordingBase:
                 AnalyzerRuntimeWarning,
             )
         qualified_detections = []
-        allow_list = self.analyzer.custom_species_list
+        allow_list = self._species_list
         for d in self.detection_list:
             if self.return_all_detections:
                 if d.confidence > self.minimum_confidence:
@@ -481,8 +487,7 @@ class LargeRecording(Recording):
         # TODO: overlay is currently incompatible with LargeRecording. Implement this feature.
 
         # Analyze, though do not read the file all at once.
-        self.analyzer.analyze_recording(self)
-        self.analyzed = True
+        self._analyze_recording()
 
     def extract_embeddings(self):
         self.analyzer.extract_embeddings_for_recording(self)

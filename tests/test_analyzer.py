@@ -1,5 +1,5 @@
-from birdnetlib import Recording
-from birdnetlib.analyzer import Analyzer, AnalyzerConfigurationError
+from birdnetlib import LargeRecording, Recording
+from birdnetlib.analyzer import Analyzer, AnalyzerConfigurationError, LargeRecordingAnalyzer
 
 from pprint import pprint
 import pytest
@@ -340,6 +340,29 @@ def test_species_list_calls():
         )
         recording.analyze()
         assert wrapped_return_predicted_species_list.call_count == 1
+
+
+@pytest.mark.parametrize(
+    "analyzer_class,recording_class",
+    [(Analyzer, Recording), (LargeRecordingAnalyzer, LargeRecording)],
+)
+@pytest.mark.parametrize("lat,lon", [(35, -120), (0, 12), (52, 0)])
+def test_species_filter_belongs_to_each_recording(analyzer_class, recording_class, lat, lon):
+    path = os.path.join(os.path.dirname(__file__), "test_files/soundscape.wav")
+    analyzer = analyzer_class()
+    analyzer.labels = ["A_Alpha", "B_Beta"]
+    located = recording_class(analyzer, path, lat=lat, lon=lon)
+    unlocated = recording_class(analyzer, path)
+
+    with patch.object(analyzer, "predict", return_value=[[0.9, 0.8]]), patch.object(
+        analyzer, "return_predicted_species_list", return_value=["A_Alpha"]
+    ):
+        located.analyze()
+        assert {d["label"] for d in located.detections} == {"A_Alpha"}
+        unlocated.analyze()
+
+    assert {d["label"] for d in unlocated.detections} == {"A_Alpha", "B_Beta"}
+    assert {d["label"] for d in located.detections} == {"A_Alpha"}
 
 
 def test_sensitivity_stored_correctly():
