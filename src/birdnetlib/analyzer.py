@@ -320,18 +320,24 @@ class Analyzer:
         # Save to analyzer's cache.
         self.cached_species_lists[list_key] = species_list
 
-    def analyze_recording(self, recording):
-        print("analyze_recording", recording.filename)
-
-        if self.has_custom_species_list and recording.lon and recording.lat:
+    def _set_recording_species_list(self, recording):
+        has_position = recording.lon is not None and recording.lat is not None
+        if self.has_custom_species_list and has_position:
             raise ValueError(
                 "Recording lon/lat should not be used in conjunction with a custom species list or path."
             )
 
-        # If recording has lon/lat, load cached list or predict a new species list.
-        if recording.lon and recording.lat and self.classifier_model_path == None:
+        if has_position and self.classifier_model_path is None:
             print("recording has lon/lat")
             self.set_predicted_species_list_from_position(recording)
+        elif not self.has_custom_species_list:
+            # A previous recording's location filter no longer applies.
+            self.custom_species_list = []
+
+    def analyze_recording(self, recording):
+        print("analyze_recording", recording.filename)
+
+        self._set_recording_species_list(recording)
 
         start = 0
         end = recording.sample_secs
@@ -513,15 +519,7 @@ class LargeRecordingAnalyzer(Analyzer):
     def analyze_recording(self, recording):
         # print("analyze_recording, large mode", recording.filename)
 
-        if self.has_custom_species_list and recording.lon and recording.lat:
-            raise ValueError(
-                "Recording lon/lat should not be used in conjunction with a custom species list or path."
-            )
-
-        # If recording has lon/lat, load cached list or predict a new species list.
-        if recording.lon and recording.lat and self.classifier_model_path is None:
-            print("recording has lon/lat")
-            self.set_predicted_species_list_from_position(recording)
+        self._set_recording_species_list(recording)
 
         start = 0
         end = recording.sample_secs
